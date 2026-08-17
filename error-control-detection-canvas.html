@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Error Control & Error Detection — study canvas</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600;700&family=Kalam:wght@300;400;700&family=Dancing+Script:wght@600;700&family=JetBrains+Mono:wght@400;600;700&display=swap');
+:root{
+  --paper:#faf8f1; --ink:#2c2b28;
+  --g:#1f9254; --b:#2f6fdb; --v:#7c4dcc; --o:#cf7a1c; --r:#d1382c; --pk:#c23b7e;
+}
+*{box-sizing:border-box;-webkit-font-smoothing:antialiased;}
+html,body{margin:0;background:var(--paper);}
+body{background-image:radial-gradient(rgba(44,43,40,.14) 1.3px, transparent 1.4px);
+  background-size:26px 26px;color:var(--ink);font-family:'Kalam',cursive;}
+.canvas{position:relative;width:2600px;height:3170px;margin:0 auto;animation:fade .8s ease both;}
+@keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+@media (prefers-reduced-motion:reduce){.canvas{animation:none;}}
+.n{position:absolute;z-index:2;}
+.hand{font-family:'Kalam',cursive;font-weight:400;font-size:19px;line-height:1.34;}
+.marker{font-family:'Caveat',cursive;font-weight:700;}
+.script{font-family:'Dancing Script',cursive;font-weight:700;}
+.mono{font-family:'JetBrains Mono',monospace;}
+.g{color:var(--g);}.b{color:var(--b);}.v{color:var(--v);}.o{color:var(--o);}.r{color:var(--r);}.pk{color:var(--pk);}
+b,strong{font-weight:700;}
+.box{border:2.6px solid var(--ink);border-radius:255px 14px 225px 15px/15px 225px 14px 255px;
+  background:rgba(255,255,255,.55);padding:13px 17px;}
+.box.alt{border-radius:14px 240px 18px 230px/230px 16px 235px 18px;}
+.circle{border:2.6px solid var(--ink);border-radius:50%;background:rgba(255,255,255,.6);
+  display:flex;align-items:center;justify-content:center;text-align:center;}
+.hl{padding:1px 9px;border-radius:12px 8px 14px 7px/7px 13px 8px 12px;}
+.hl-y{background:#fdeea0;}.hl-p{background:#fbd0e4;}.hl-b{background:#cbe0fb;}
+.hl-g{background:#d3efcf;}.hl-u{background:#e6dbfa;}.hl-o{background:#fce0bf;}
+.eyebrow{font-family:'JetBrains Mono',monospace;font-weight:600;font-size:12px;
+  letter-spacing:2px;text-transform:uppercase;opacity:.75;}
+.bits{display:inline-flex;gap:3px;}
+.bit{font-family:'JetBrains Mono',monospace;font-weight:600;font-size:16px;
+  width:23px;height:25px;display:flex;align-items:center;justify-content:center;
+  border:1.5px solid rgba(44,43,40,.35);border-radius:4px;background:#fff;}
+.bit.on{background:#fbd0e4;border-color:var(--pk);color:var(--pk);}
+.bit.par{background:#cbe0fb;border-color:var(--b);color:var(--b);}
+.bit.z{border-style:dashed;opacity:.85;}
+.rule{border:2.6px dashed var(--r);border-radius:16px 220px 18px 220px/220px 18px 220px 16px;
+  background:rgba(255,241,239,.7);padding:12px 16px;text-align:center;}
+.frame-strip{display:flex;border:2.4px solid var(--ink);border-radius:6px;overflow:hidden;width:300px;}
+.frame-strip>div{padding:7px 0;text-align:center;font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:600;}
+.seg-m{flex:4;background:#d3efcf;}.seg-k{flex:1;background:#cbe0fb;border-left:2.4px dashed var(--ink);}
+.legend{border:2.4px solid var(--ink);border-radius:16px 210px 18px 210px/210px 16px 210px 18px;
+  background:rgba(255,255,255,.7);padding:14px 18px;}
+.legend .row{display:flex;align-items:center;gap:9px;margin:4px 0;font-size:17px;}
+.swatch{width:15px;height:15px;border-radius:4px;flex:none;}
+.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;}
+.pre{white-space:pre;}
+</style>
+</head>
+<body>
+<div class="canvas">
+
+<!-- ================= WIRES ================= -->
+<svg class="wires" viewBox="0 0 2600 3170" fill="none" preserveAspectRatio="none">
+  <defs>
+    <marker id="ah" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M2 2 L10 6 L2 10" fill="none" stroke="#2c2b28" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="ahv" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M2 2 L10 6 L2 10" fill="none" stroke="#7c4dcc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.014" numOctaves="2" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter>
+  </defs>
+  <g filter="url(#rough)" stroke="#2c2b28" stroke-width="2.4" stroke-linecap="round">
+    <!-- core decision tree, lane A -->
+    <path d="M232 372 C 250 372, 262 375, 276 375" marker-end="url(#ah)"/>
+    <path d="M498 375 C 520 373, 540 372, 556 372" marker-end="url(#ah)"/>
+    <path d="M700 360 C 745 352, 770 352, 794 355" marker-end="url(#ah)"/>
+    <path d="M648 432 C 690 500, 740 528, 794 530" marker-end="url(#ah)"/>
+    <path d="M1012 512 C 1060 470, 1085 400, 1116 378" marker-end="url(#ah)"/>
+    <path d="M1014 535 C 1060 545, 1090 548, 1116 548" marker-end="url(#ah)"/>
+    <!-- generate P(x) flow, lane D -->
+    <path d="M800 2010 C 815 2010, 820 2010, 828 2010" marker-end="url(#ah)"/>
+    <path d="M1190 2010 C 1195 2010, 1196 2010, 1198 2010" marker-end="url(#ah)"/>
+    <path d="M340 2430 C 470 2430, 540 2400, 636 2370" marker-end="url(#ah)"/>
+  </g>
+  <!-- weak -> strong (violet) -->
+  <g filter="url(#rough)" stroke="#7c4dcc" stroke-width="2.6" stroke-linecap="round">
+    <path d="M330 1445 C 400 1425, 430 1425, 446 1428" marker-end="url(#ahv)"/>
+    <path d="M812 1450 C 835 1448, 842 1448, 848 1448" marker-end="url(#ahv)"/>
+    <path d="M1210 1500 C 1240 1560, 1220 1780, 900 1900" marker-end="url(#ahv)"/>
+  </g>
+</svg>
+
+<!-- ================= COLOUR KEY ================= -->
+<div class="n legend" style="left:2250px;top:40px;width:300px;transform:rotate(1.1deg);">
+  <div class="marker" style="font-size:28px;line-height:1;margin-bottom:6px;">colour key</div>
+  <div class="row"><span class="swatch" style="background:var(--g);"></span> definition / key idea</div>
+  <div class="row"><span class="swatch" style="background:var(--b);"></span> mechanism / label</div>
+  <div class="row"><span class="swatch" style="background:var(--v);"></span> transition / next step</div>
+  <div class="row"><span class="swatch" style="background:var(--o);"></span> caveat / pitfall</div>
+  <div class="row"><span class="swatch" style="background:var(--r);"></span> exam-critical</div>
+  <div class="row"><span class="swatch" style="background:var(--pk);"></span> topic bubble</div>
+</div>
+
+<!-- ================= TITLE ================= -->
+<div class="n" style="left:90px;top:38px;width:790px;">
+  <div class="script r" style="font-size:80px;line-height:.92;">Error Control</div>
+  <div class="script" style="font-size:44px;line-height:.95;color:var(--ink);opacity:.85;">&amp; Error Detection</div>
+  <div class="hand" style="margin-top:8px;font-size:21px;">
+    <span class="hl hl-g">Data Link Layer · Chebrolu</span> · detect an error, then <b>decide</b>: drop it, <b class="v">correct</b> it (FEC), or <b class="v">retransmit</b> (ARQ).
+  </div>
+</div>
+
+<!-- context: causes / why / stack -->
+<div class="n box" style="left:900px;top:44px;width:360px;border-color:var(--b);transform:rotate(-.5deg);">
+  <div class="marker b" style="font-size:26px;">what causes errors?</div>
+  <div class="hand" style="font-size:17px;">PHY-layer signal distortion — frequency-dependent <b>attenuation</b> + <b>noise</b>. Two shapes: <span class="hl hl-p">single-bit</span> (random) vs <span class="hl hl-p">burst</span> (contiguous run).</div>
+</div>
+<div class="n box alt" style="left:1290px;top:44px;width:300px;transform:rotate(.6deg);">
+  <div class="marker g" style="font-size:26px;">why detect?</div>
+  <div class="hand" style="font-size:17px;"><b>Data fidelity</b>; and stop wasting downstream resources carrying a corrupt frame.</div>
+</div>
+<div class="n box" style="left:1620px;top:44px;width:590px;transform:rotate(-.4deg);">
+  <div class="marker" style="font-size:24px;">where this lives · next-hop, frame-by-frame</div>
+  <div class="mono" style="font-size:13px;line-height:1.5;margin-top:4px;">
+    Node-1                         Node-2<br>
+    Packet ─ <span class="b">Data-Link</span> ═ frames ═ <span class="b">Data-Link</span> ─ Packet<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="v">PHY</span> ── bits ────────── <span class="v">PHY</span>
+  </div>
+</div>
+
+<!-- ================= LANE A : the big picture ================= -->
+<div class="n eyebrow" style="left:90px;top:250px;">lane 1 · the big picture — detect → decide → recover</div>
+
+<div class="n circle" style="left:90px;top:300px;width:140px;height:140px;transform:rotate(-2deg);">
+  <div><div class="marker" style="font-size:26px;">frame</div><div class="marker" style="font-size:26px;line-height:.8;">arrives</div></div>
+</div>
+<div class="n box" style="left:280px;top:322px;width:215px;transform:rotate(.6deg);">
+  <div class="marker g" style="font-size:25px;">add k check bits</div>
+  <div class="hand" style="font-size:16px;">sender appends <b>k</b> bits derived from the <b>m</b>-bit msg by an algorithm.</div>
+</div>
+<div class="n circle" style="left:556px;top:300px;width:140px;height:140px;transform:rotate(2deg);">
+  <div><div class="marker r" style="font-size:26px;">errors?</div><div class="hand" style="font-size:13px;">rerun algo<br>at receiver</div></div>
+</div>
+<div class="n box" style="left:794px;top:288px;width:290px;transform:rotate(-.6deg);">
+  <div class="marker" style="font-size:25px;">① drop the frame</div>
+  <div class="hand" style="font-size:16px;">Let higher layers fix it — <b>TCP</b> retransmits, or a few losses don't hurt (e.g. <b>audio</b>).</div>
+</div>
+<div class="n box alt" style="left:794px;top:480px;width:215px;transform:rotate(.7deg);">
+  <div class="marker v" style="font-size:25px;">② recover it</div>
+  <div class="hand" style="font-size:16px;">frame carries enough info, or ask again ↓</div>
+</div>
+<div class="n box" style="left:1116px;top:300px;width:300px;border-color:var(--v);transform:rotate(-.5deg);">
+  <div class="marker v" style="font-size:24px;">FEC · error correction</div>
+  <div class="hand" style="font-size:16px;">redundancy lets receiver <b>rebuild</b> the frame itself. Reed–Solomon, convolutional, turbo codes.</div>
+</div>
+<div class="n box" style="left:1116px;top:480px;width:300px;border-color:var(--v);transform:rotate(.5deg);">
+  <div class="marker v" style="font-size:24px;">ARQ · retransmission</div>
+  <div class="hand" style="font-size:16px;">receiver <b>signals</b> the sender on error; sender <b>resends</b> the frame.</div>
+</div>
+
+<div class="n box" style="left:1470px;top:300px;width:380px;transform:rotate(-.4deg);">
+  <div class="marker" style="font-size:25px;">FEC vs ARQ — the tradeoff</div>
+  <div class="hand" style="font-size:16px;">
+    <b class="v">FEC:</b> more redundant bits <i>per frame</i>, and they ride on <span class="hl hl-o"><b>every</b> frame</span> whether or not there's an error.<br>
+    <b class="v">ARQ:</b> a whole extra copy, but sent <span class="hl hl-g"><b>only on error</b></span>.
+  </div>
+</div>
+<div class="n box" style="left:1470px;top:520px;width:380px;border-color:var(--o);transform:rotate(.5deg);">
+  <div class="marker o" style="font-size:24px;">when FEC wins ⚖</div>
+  <div class="hand" style="font-size:16px;">error rate is <b>high</b> (wireless) · or retransmit cost/latency is <b>too high</b> (satellite link — one RTT is huge).</div>
+</div>
+
+<div class="n box" style="left:1890px;top:300px;width:340px;transform:rotate(.4deg);">
+  <div class="marker g" style="font-size:25px;">the framework</div>
+  <div class="hand" style="font-size:16px;"><b>Sender:</b> add k bits to an m-bit msg (k from msg via an algorithm). <b>Receiver:</b> rerun the <i>same</i> algorithm → detect / correct.</div>
+</div>
+<div class="n box alt" style="left:1890px;top:470px;width:340px;transform:rotate(-.5deg);">
+  <div class="frame-strip" style="margin:2px auto 6px;"><div class="seg-m">m — message</div><div class="seg-k">k</div></div>
+  <div class="hand" style="font-size:15px;text-align:center;">
+    codeword <b class="mono">n = m + k</b> · <b>detect:</b> k≪m (Ethernet k=32, m≈12000) · <b>correct:</b> code-rate <b class="mono">m/(m+k)</b>, WiFi 1/2→5/6.
+  </div>
+</div>
+
+<!-- ================= LANE B : Hamming distance theory ================= -->
+<div class="n eyebrow" style="left:90px;top:730px;">lane 2 · the theory — hamming distance sets what's possible</div>
+
+<div class="n box" style="left:90px;top:775px;width:250px;transform:rotate(-.6deg);">
+  <div class="marker g" style="font-size:24px;">codeword</div>
+  <div class="hand" style="font-size:16px;"><b class="mono">n = m+k</b> bits. Of <b class="mono">2ⁿ</b> possible words, only <b class="mono">2ᵐ</b> are <b>legal</b> (the algorithm picks them).</div>
+</div>
+<div class="n box" style="left:360px;top:772px;width:330px;transform:rotate(.5deg);">
+  <div class="marker g" style="font-size:24px;">Hamming distance</div>
+  <div class="hand" style="font-size:16px;"># of bit positions two codewords differ in = <b>popcount(XOR)</b>.</div>
+  <div class="mono pre" style="font-size:15px;margin-top:5px;line-height:1.5;">  01110110
+  00011101
+XOR ─────────
+  01101011  → <span class="pk"><b>5</b></span></div>
+</div>
+<div class="n box" style="left:710px;top:772px;width:300px;transform:rotate(-.4deg);">
+  <div class="marker g" style="font-size:24px;">distance of a code (d)</div>
+  <div class="hand" style="font-size:16px;">the <b>smallest</b> Hamming distance between any two <i>legal</i> codewords. This single number <b class="r">d</b> decides everything below.</div>
+</div>
+
+<div class="n rule" style="left:1030px;top:772px;width:300px;transform:rotate(-1deg);">
+  <div class="marker r" style="font-size:26px;">detect ≤ d − 1</div>
+  <div class="hand" style="font-size:16px;">flipping fewer than d bits can't reach another legal word ⇒ lands on an illegal one ⇒ flagged.</div>
+</div>
+<div class="n rule" style="left:1350px;top:772px;width:320px;transform:rotate(1deg);">
+  <div class="marker r" style="font-size:26px;">correct ≤ ⌊(d−1)/2⌋</div>
+  <div class="hand" style="font-size:16px;">received (bad) word is still <b>closer</b> to the true codeword than to any other ⇒ decode to nearest.</div>
+</div>
+
+<div class="n box" style="left:1700px;top:772px;width:210px;transform:rotate(-.5deg);">
+  <div class="eyebrow g">worked example · repetition</div>
+  <div class="mono" style="font-size:15px;line-height:1.6;margin-top:3px;">
+    0 → <span class="g">000</span>   1 → <span class="g">111</span><br>
+    m=1 k=2 n=3<br>
+    rate = <b>1/3</b>,  d = <b class="r">3</b><br>
+    detect <span class="r">2</span> · correct <span class="r">1</span>
+  </div>
+</div>
+<div class="n box alt" style="left:1930px;top:772px;width:300px;transform:rotate(.5deg);">
+  <div class="marker" style="font-size:24px;">design a code</div>
+  <div class="hand" style="font-size:16px;">small <b>k</b> → high rate ⟷ large <b>d</b> → robust: <span class="hl hl-o">these fight</span>. Also want easy encode/decode (little memory & time).</div>
+</div>
+
+<!-- lane B row 2 : proofs + pitfalls -->
+<div class="n box" style="left:90px;top:1010px;width:390px;transform:rotate(.4deg);">
+  <div class="marker" style="font-size:23px;">proof · detect = d−1</div>
+  <div class="hand" style="font-size:15.5px;">All legal words are ≥ d apart. An error of weight <b>e</b> (1≤e≤d−1) moves a legal word to distance e &lt; d from it — too close to be any <i>other</i> legal word (those are ≥ d away). So the result is illegal ⇒ detected. At e = d it can land exactly on another legal word ⇒ blind. ∎</div>
+</div>
+<div class="n box" style="left:500px;top:1010px;width:400px;transform:rotate(-.4deg);">
+  <div class="marker" style="font-size:23px;">proof · correct = ⌊(d−1)/2⌋</div>
+  <div class="hand" style="font-size:15.5px;">Draw a ball of radius <b>t</b> around each codeword. Balls stay disjoint iff any two codewords are &gt; 2t apart, i.e. <b class="mono">d ≥ 2t+1 ⇒ t ≤ (d−1)/2</b>. With ≤ t flips the received word stays inside the true word's ball, nearer to it than to anyone else ⇒ unique nearest = original. ∎</div>
+</div>
+<div class="n box" style="left:920px;top:1010px;width:370px;border-color:var(--o);transform:rotate(.5deg);">
+  <div class="marker o" style="font-size:23px;">pitfall · one budget, not two ⚠</div>
+  <div class="hand" style="font-size:15.5px;">"d=4 corrects 1.5 errors" is wrong — the /2 is <b>floored</b>: d=4 ⇒ correct <b>1</b>, detect <b>3</b>. And a code used <i>only</i> to detect flags more errors than it could ever correct — detect-d−1 and correct-⌊(d−1)/2⌋ describe different modes, don't add them.</div>
+</div>
+<div class="n box" style="left:1310px;top:1010px;width:340px;border-color:var(--o);transform:rotate(-.5deg);">
+  <div class="marker o" style="font-size:23px;">pitfall · distance ≠ burst ⚠</div>
+  <div class="hand" style="font-size:15.5px;">d bounds <i>arbitrary</i> bit flips. A length-b <b>burst</b> is just one specific error pattern — a code with small d can still catch some long bursts (that's CRC's job), and a big d doesn't automatically mean "burst-proof".</div>
+</div>
+<div class="n box" style="left:1670px;top:1010px;width:340px;transform:rotate(.4deg);">
+  <div class="marker v" style="font-size:23px;">correction code families</div>
+  <div class="hand" style="font-size:16px;">when you actually want FEC: <b>Reed–Solomon</b>, <b>convolutional</b>, <b>turbo</b> codes. (Covered later — here just the framework.)</div>
+</div>
+
+<!-- ================= LANE C : detection techniques ================= -->
+<div class="n eyebrow" style="left:90px;top:1300px;">lane 3 · detection techniques — <span style="color:#7c4dcc;">weak → strong</span></div>
+
+<!-- parity -->
+<div class="n box" style="left:90px;top:1345px;width:320px;transform:rotate(-.5deg);">
+  <div class="marker" style="font-size:25px;">① parity bit</div>
+  <div class="hand" style="font-size:16px;">append 1 bit so total #1s is even (even parity).</div>
+  <div class="bits" style="margin:7px 0 3px;">
+    <span class="bit">1</span><span class="bit">1</span><span class="bit">0</span><span class="bit">0</span>
+    <span class="bit par">0</span></div>
+  <div class="hand" style="font-size:14px;">1100 (two 1s) → send <b>11000</b> · blue = parity.</div>
+</div>
+<div class="n box" style="left:90px;top:1540px;width:320px;border-color:var(--o);transform:rotate(.5deg);">
+  <div class="marker o" style="font-size:22px;">pitfall ⚠</div>
+  <div class="hand" style="font-size:15.5px;">Detects only an <b>odd</b> number of errors. Any <b>even</b> count (2, 4, …) flips back to valid parity → invisible. And it can't <i>locate</i> the bad bit.</div>
+</div>
+
+<!-- 2D parity -->
+<div class="n box" style="left:450px;top:1342px;width:360px;transform:rotate(.4deg);">
+  <div class="marker" style="font-size:25px;">② 2-D parity</div>
+  <div class="hand" style="font-size:15px;margin-bottom:6px;">parity per <b>row</b> and per <b>column</b> (BISYNC, ASCII).</div>
+  <div style="display:inline-block;">
+    <div class="bits" style="margin:2px 0;"><span class="bit">1</span><span class="bit">1</span><span class="bit">0</span><span class="bit">1</span><span class="bit">0</span><span class="bit">0</span><span class="bit">1</span><span class="bit par" style="margin-left:8px;">0</span></div>
+    <div class="bits" style="margin:2px 0;"><span class="bit">1</span><span class="bit">0</span><span class="bit">1</span><span class="bit">1</span><span class="bit">1</span><span class="bit">1</span><span class="bit">0</span><span class="bit par" style="margin-left:8px;">1</span></div>
+    <div class="bits" style="margin:2px 0;"><span class="bit">1</span><span class="bit">0</span><span class="bit">0</span><span class="bit">1</span><span class="bit">0</span><span class="bit">0</span><span class="bit">0</span><span class="bit par" style="margin-left:8px;">0</span></div>
+    <div class="bits" style="margin:2px 0;"><span class="bit">1</span><span class="bit">1</span><span class="bit">1</span><span class="bit">1</span><span class="bit">0</span><span class="bit">0</span><span class="bit">1</span><span class="bit par" style="margin-left:8px;">1</span></div>
+    <div class="bits" style="margin:6px 0 2px;"><span class="bit par">0</span><span class="bit par">0</span><span class="bit par">0</span><span class="bit par">0</span><span class="bit par">1</span><span class="bit par">1</span><span class="bit par">0</span><span class="bit par" style="margin-left:8px;background:#e6dbfa;border-color:var(--v);color:var(--v);">0</span></div>
+  </div>
+  <div class="hand" style="font-size:13.5px;margin-top:4px;">blue = row/col parity · violet = corner. <b>"N+8"</b> redundant bits for N 7-bit chars.</div>
+</div>
+<div class="n box" style="left:450px;top:1665px;width:360px;border-color:var(--o);transform:rotate(-.4deg);">
+  <div class="marker o" style="font-size:22px;">catches / misses ⚠</div>
+  <div class="hand" style="font-size:15.5px;">Catches <b>all</b> 1-, 2-, 3-bit errors and <i>most</i> 4-bit. The escape: flip the 4 corners of a rectangle — positions (i,j),(i,l),(k,j),(k,l) — every row &amp; column parity stays even ⇒ <b>undetected</b>.</div>
+</div>
+
+<!-- checksum -->
+<div class="n box" style="left:850px;top:1342px;width:400px;transform:rotate(-.4deg);">
+  <div class="marker" style="font-size:25px;">③ Internet checksum</div>
+  <div class="hand" style="font-size:15px;">used at network layer (IP header).</div>
+  <div class="hand" style="font-size:15px;margin-top:3px;">1. read data as 16-bit ints · 2. add with 16-bit <b>one's-complement</b> arithmetic (fold carries back) · 3. checksum = <b>complement</b> of the sum. Receiver redoes it → must give all-1s.</div>
+</div>
+<div class="n box alt" style="left:850px;top:1548px;width:430px;transform:rotate(.5deg);">
+  <div class="eyebrow g">worked example · IPv4 header (hex)</div>
+  <div class="mono pre" style="font-size:13.5px;line-height:1.55;margin-top:4px;">4500 0073 0000 4000 4011
+c0a8 0001 c0a8 00c7
+Σ words (32-bit) = 0002 479c
+fold carry       = 479c+2 = 479e
+complement       = <span class="pk"><b>b861</b></span>  ← checksum
+──────── receiver ────────
+Σ words+cksum    = 2 fffd
+fold carry       = fffd+2 = <span class="g"><b>ffff</b></span>
+ffff = 0 in 1's-comp → <span class="g">no error</span></div>
+</div>
+<div class="n box" style="left:1300px;top:1342px;width:370px;border-color:var(--o);transform:rotate(.5deg);">
+  <div class="marker o" style="font-size:22px;">pitfall · weak ⚠</div>
+  <div class="hand" style="font-size:15.5px;">Two offsetting single-bit errors — one <b>+</b>increments a word, another <b>−</b>decrements another by the same amount — cancel in the sum → <b>invisible</b>. (Reordering words is invisible too — addition is commutative.)</div>
+  <div class="hand" style="font-size:15.5px;margin-top:5px;">Kept anyway: trivial to do in <b>software</b>, and the link-layer <b>CRC</b> (in hardware) already catches the bulk.</div>
+</div>
+
+<!-- ================= LANE D : CRC ================= -->
+<div class="n eyebrow" style="left:90px;top:1855px;">lane 4 · CRC — the strong one · polynomial division over GF(2)</div>
+
+<div class="n" style="left:90px;top:1888px;width:300px;">
+  <div class="script pk" style="font-size:40px;line-height:.9;">CRC</div>
+</div>
+<div class="n box" style="left:90px;top:1945px;width:300px;transform:rotate(-.6deg);">
+  <div class="marker b" style="font-size:23px;">the workhorse</div>
+  <div class="hand" style="font-size:15.5px;">Ethernet, HDLC, DDCMP, Token-Ring. Powerful math on <b>finite fields</b>; runs on cheap <b>shift registers</b>.</div>
+</div>
+<div class="n box" style="left:410px;top:1892px;width:390px;transform:rotate(.4deg);">
+  <div class="marker g" style="font-size:23px;">polynomial arithmetic</div>
+  <div class="hand" style="font-size:15px;">m bits ↔ a degree <b>m−1</b> polynomial; coeffs mod 2.</div>
+  <div class="mono" style="font-size:14px;margin:5px 0;line-height:1.5;">11000101 = x⁷+x⁶+x²+1</div>
+  <div class="hand" style="font-size:15px;">add = subtract = <b>XOR</b>. Division X = q·C + r with <b>deg(r) &lt; deg(C)</b>.</div>
+</div>
+<div class="n box" style="left:828px;top:1892px;width:355px;border-color:var(--v);transform:rotate(-.4deg);">
+  <div class="marker v" style="font-size:23px;">the idea</div>
+  <div class="hand" style="font-size:15.5px;">Both sides agree on divisor <b>C(x)</b>, degree <b>k</b>. Contrive the transmitted <b>P(x)</b> to be <span class="hl hl-g"><b>exactly divisible</b></span> by C(x).</div>
+  <div class="hand" style="font-size:15.5px;margin-top:4px;">Received R = P + E. No error → R divisible. Error → R <b>likely not</b> divisible.</div>
+</div>
+<div class="n box" style="left:1198px;top:1892px;width:360px;transform:rotate(.5deg);">
+  <div class="marker" style="font-size:23px;">generate P(x)</div>
+  <div class="hand" style="font-size:15px;line-height:1.45;">
+    ① <b class="mono">T = xᵏ·M</b> — append k zeros<br>
+    ② <b class="mono">R = T mod C</b> — divide, keep remainder<br>
+    ③ <b class="mono">P = T − R = T + R</b> — replace the k zeros<br>
+    send: <span class="hl hl-g">m msg bits</span> ‖ <span class="hl hl-b">k check bits</span> = n
+  </div>
+</div>
+<div class="n rule" style="left:1575px;top:1892px;width:330px;transform:rotate(-1deg);">
+  <div class="marker r" style="font-size:23px;">why it divides</div>
+  <div class="mono" style="font-size:14px;margin:3px 0;">T = Q·C + R</div>
+  <div class="mono" style="font-size:14px;">P = xᵏM + R = Q·C</div>
+  <div class="hand" style="font-size:15px;">mod-2 so −R = +R; adding R clears the remainder ⇒ P ÷ C = 0. ∎</div>
+</div>
+<div class="n box alt" style="left:1925px;top:1892px;width:305px;transform:rotate(.5deg);">
+  <div class="marker b" style="font-size:22px;">choosing C(x)</div>
+  <div class="hand" style="font-size:14.5px;">picked from <b>observed error patterns</b>, not at random. Ethernet <b>CRC-32</b>; HDLC/DDCMP 16-bit.</div>
+  <div class="mono" style="font-size:11.5px;margin-top:4px;line-height:1.35;">x³²+x²⁶+x²³+x²²+x¹⁶+x¹²+x¹¹<br>+x¹⁰+x⁸+x⁷+x⁵+x⁴+x²+x+1</div>
+</div>
+
+<!-- CRC row 2 : worked division + error detection -->
+<div class="n box" style="left:90px;top:2180px;width:250px;transform:rotate(-.4deg);">
+  <div class="eyebrow g">worked example · mod-2 long division</div>
+  <div class="mono pre" style="font-size:14px;line-height:1.55;margin-top:4px;">M = 11001011
+C = 1101   (k=3)
+  <span class="g">11001011000</span>   T = M·x³
+⊕ 1101
+  ───────────
+  00011011000
+⊕    1101
+  ───────────
+  00000001000
+⊕        1101
+  ───────────
+  00000000<span class="pk">101</span>   R = <span class="pk"><b>101</b></span></div>
+</div>
+<div class="n box" style="left:636px;top:2180px;width:420px;transform:rotate(.5deg);">
+  <div class="marker" style="font-size:23px;">transmitted P(x)</div>
+  <div class="hand" style="font-size:15px;">= message, then remainder in place of the zeros:</div>
+  <div class="bits" style="margin:8px 0;">
+    <span class="bit">1</span><span class="bit">1</span><span class="bit">0</span><span class="bit">0</span><span class="bit">1</span><span class="bit">0</span><span class="bit">1</span><span class="bit">1</span>
+    <span class="bit par" style="margin-left:8px;">1</span><span class="bit par">0</span><span class="bit par">1</span></div>
+  <div class="hand" style="font-size:15px;"><span class="hl hl-g">green = 8 msg bits</span> · <span class="hl hl-b">blue = 3 check bits</span> → <b class="mono">11001011101</b>.</div>
+  <div class="hand" style="font-size:14.5px;margin-top:5px;">Now P ÷ C leaves remainder <b>0</b> — that's the whole point.</div>
+</div>
+<div class="n box" style="left:1090px;top:2180px;width:370px;border-color:var(--v);transform:rotate(-.4deg);">
+  <div class="marker v" style="font-size:23px;">detecting the error</div>
+  <div class="hand" style="font-size:15.5px;">Received = <b class="mono">P(x) + E(x)</b>, where E's 1s mark the <b>flipped positions</b>. Since P is divisible by C:</div>
+  <div class="hand" style="font-size:15.5px;margin-top:4px;">error slips through <span class="hl hl-o"><b>iff C(x) divides E(x)</b></span>. So: design C(x) so anticipated E patterns are <b>never</b> divisible by it.</div>
+</div>
+<div class="n box" style="left:1480px;top:2180px;width:410px;transform:rotate(.5deg);">
+  <div class="marker" style="font-size:23px;">proof · all odd-count errors</div>
+  <div class="hand" style="font-size:15px;">Give C(x) the factor <b class="mono">(x+1)</b>, so <b class="mono">C(1)=0</b>. An odd number of flipped bits ⇒ E has an odd # of terms ⇒ <b class="mono">E(1)=1</b>. If C divided E, then C(1) would have to be 1 — but C(1)=0. Contradiction ⇒ C never divides an odd-weight E ⇒ every odd error is caught. ∎</div>
+</div>
+<div class="n box" style="left:1910px;top:2180px;width:320px;border-color:var(--o);transform:rotate(-.5deg);">
+  <div class="marker o" style="font-size:22px;">note · n vs m ⚠</div>
+  <div class="hand" style="font-size:15px;">A slide says "message (n) bits + k". Read it as <b>m</b> message bits + <b>k</b> check bits = <b>n</b> total. n is the whole codeword, not the message.</div>
+</div>
+
+<!-- ================= LANE D2 : capabilities + summary ================= -->
+<div class="n eyebrow" style="left:90px;top:2690px;">lane 5 · CRC guarantees (for a well-chosen C) + wrap-up</div>
+
+<div class="n rule" style="left:90px;top:2730px;width:470px;transform:rotate(-.7deg);">
+  <div class="marker r" style="font-size:26px;">CRC catches…</div>
+  <div class="hand" style="font-size:16px;text-align:left;line-height:1.5;margin-top:4px;">
+    • <b>all single-bit</b> — if the xᵏ and x⁰ coeffs are non-zero<br>
+    • <b>all double-bit</b> — if C(x) has ≥ 3 terms<br>
+    • <b>all odd-count</b> — if (x+1) is a factor of C(x)<br>
+    • <b>any burst ≤ k</b> — if C(x) has a constant term<br>
+    • cheap in hardware — just <b>shift registers</b>
+  </div>
+</div>
+<div class="n box" style="left:590px;top:2730px;width:400px;border-color:var(--o);transform:rotate(.5deg);">
+  <div class="marker o" style="font-size:23px;">pitfall · reading the guarantees ⚠</div>
+  <div class="hand" style="font-size:15.5px;">These hold <b>only for a C(x) chosen to have those factors</b> — "more terms in C" is not automatically "better". Anything still escapes if E(x) happens to be divisible by C(x): a <b>burst longer than k</b>, or a crafted multi-bit pattern.</div>
+</div>
+<div class="n box" style="left:1010px;top:2730px;width:420px;transform:rotate(-.4deg);">
+  <div class="marker g" style="font-size:24px;">the ladder</div>
+  <div class="hand" style="font-size:16px;"><b class="v">parity</b> (odd errors only) → <b class="v">2-D parity</b> (1/2/3-bit) → <b class="v">checksum</b> (cheap, weak) → <b class="v">CRC</b> (strong, hardware). Pick by cost vs the errors you expect.</div>
+</div>
+<div class="n box alt" style="left:1450px;top:2730px;width:400px;transform:rotate(.5deg);">
+  <div class="marker" style="font-size:24px;">the through-line</div>
+  <div class="hand" style="font-size:16px;">Detection tells you a frame is bad — it doesn't fix it. Then choose recovery: <b class="v">FEC</b> or <b class="v">ARQ</b>. <b>Going forward:</b> error recovery / reliable transfer.</div>
+</div>
+<div class="n rule" style="left:1870px;top:2730px;width:360px;transform:rotate(-.8deg);">
+  <div class="marker r" style="font-size:24px;">memorise</div>
+  <div class="hand" style="font-size:16px;">detect ≤ <b>d−1</b> · correct ≤ <b>⌊(d−1)/2⌋</b><br>CRC: make <b>P(x)</b> divisible by <b>C(x)</b>; error hides <b>iff C | E</b>.</div>
+</div>
+
+</div>
+</body>
+</html>
